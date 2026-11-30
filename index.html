@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Three.js 방 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+  body {
+    margin: 0; padding: 16px;
+    background: var(--background, #fff); color: var(--foreground, #171717);
+    font-family: Pretendard, var(--font-sans, system-ui), sans-serif;
+  }
+  .mock {
+    --m-bg: #ececeb; --m-ink: #1a1a1a; --m-sub: #8a8a8a;
+    max-width: 960px; margin: 0 auto; border-radius: 24px;
+    background: var(--m-bg); color: var(--m-ink); overflow: hidden;
+    display: grid; grid-template-columns: 290px 1fr; height: 600px;
+  }
+  .copy { padding: 44px 0 40px 44px; display: flex; flex-direction: column; }
+  .brand { font-weight: 700; font-size: 14px; }
+  .eyebrow { margin-top: 56px; font-size: 12px; font-weight: 500; color: var(--m-sub); letter-spacing: 0.02em; }
+  h1 { margin: 10px 0 0; font-size: 34px; line-height: 1.25; letter-spacing: -0.035em; font-weight: 700; }
+  .pills { margin-top: 32px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px;
+    border: 0; border-radius: 999px; font: 500 13px Pretendard, sans-serif; color: #a8a8a8;
+    background: rgba(255, 255, 255, 0.4); cursor: pointer; transition: background 0.2s, color 0.2s;
+  }
+  .pill .spark, .pill .enter { display: none; }
+  .pill.active {
+    padding-right: 5px; color: var(--m-ink); font-weight: 600; background: #fff;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.05);
+  }
+  .pill.active .spark { display: inline; font-size: 11px; }
+  .pill.active .enter { display: grid; }
+  .enter { width: 24px; height: 24px; border-radius: 50%; background: var(--m-ink); color: #fff; place-items: center; font-size: 12px; font-weight: 700; }
+  .hint { margin-top: auto; display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--m-sub); }
+  kbd { display: inline-block; min-width: 16px; padding: 0 4px; margin-right: 3px; border-radius: 5px; border: 1px solid #cfcfcf; font: 500 10px/16px Pretendard, sans-serif; color: #555; text-align: center; }
+  .stage { position: relative; outline: none; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .tag {
+    position: absolute; left: 0; top: 0; pointer-events: none;
+    transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center;
+  }
+  .tag span {
+    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: 13px;
+    background: #fff; color: #6b6b6b; font-size: 12px; font-weight: 600; white-space: nowrap;
+    transition: background 0.2s, color 0.2s;
+  }
+  .tag i { width: 1px; height: 18px; background: #a3a3a3; }
+  .tag.active span { background: #1a1a1a; color: #fff; }
+  .tag.active i { background: #1a1a1a; }
+  .toast {
+    position: absolute; left: 50%; bottom: 22px; transform: translate(-50%, 8px); opacity: 0;
+    padding: 9px 14px; border-radius: 10px; background: #1a1a1a; color: #fff; font-size: 12px;
+    transition: opacity 0.25s, transform 0.25s; pointer-events: none; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .focus-hint { position: absolute; right: 18px; top: 16px; font-size: 11px; color: var(--m-sub); }
+  .notes { max-width: 960px; margin: 20px auto 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .note { border: 1px solid var(--border, #e5e5e5); background: var(--card, #fff); color: var(--card-foreground, #171717); border-radius: 14px; padding: 14px 16px; font-size: 13px; line-height: 1.55; }
+  .note b { display: block; margin-bottom: 4px; }
+  .note p { margin: 0; color: var(--muted-foreground, #737373); }
+  @media (max-width: 720px) {
+    .mock { grid-template-columns: 1fr; height: auto; }
+    .copy { padding: 28px 24px 0; }
+    .eyebrow { margin-top: 28px; }
+    .hint { margin-top: 20px; }
+    .stage { height: 440px; }
+    .notes { grid-template-columns: 1fr; }
+  }
+</style>
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+  <div class="mock">
+    <div class="copy">
+      <div class="brand">dev.log</div>
+      <div class="eyebrow">FRONTEND ENGINEER</div>
+      <h1>만들고,<br />기록하는 방</h1>
+      <div class="pills" id="pills">
+        <button class="pill active" data-i="0"><span class="spark">✦</span>Github 둘러보기<span class="enter">↵</span></button>
+        <button class="pill" data-i="1"><span class="spark">✦</span>기술블로그 읽기<span class="enter">↵</span></button>
+        <button class="pill" data-i="2"><span class="spark">✦</span>LinkedIn 보기<span class="enter">↵</span></button>
+      </div>
+      <div class="hint">
+        <span><kbd>↑</kbd><kbd>↓</kbd>선택</span>
+        <span><kbd>Enter</kbd>이동</span>
+        <span><kbd>WASD</kbd>캐릭터</span>
+      </div>
+    </div>
+    <div class="stage" id="stage" tabindex="0">
+      <div class="focus-hint" id="focusHint">방을 클릭하면 키보드로 조작</div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>렌더링</b><p>Three.js 직교 카메라로 아이소메트릭 뷰를 구성함. 물체의 앞뒤는 depth buffer가 처리하고, 그림자는 directional light로 넣음</p></div>
+    <div class="note"><b>컬러 리빌</b><p>장면을 render target에 그린 뒤 full-screen shader에서 흑백으로 바꾸고, 캐릭터 화면 좌표를 중심으로 한 원 안쪽만 원래 색을 남김</p></div>
+    <div class="note"><b>조작</b><p>WASD로 이동하고 가구와 충돌함. ↑↓로 링크를 고르고 Enter를 누르면 캐릭터가 해당 오브젝트까지 걸어감. 시안이라 새 탭은 열지 않음</p></div>
+  </div>
+
+<script type="module">
+  import * as THREE from 'three';
+
+  const stage = document.getElementById('stage');
+  const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
+  renderer.setClearColor(0x000000, 0);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+
+  // camera
+  const CENTER = new THREE.Vector3(4.8, 2.6, 4.8);
+  const FRUSTUM = 15.5;
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  camera.position.copy(CENTER).add(new THREE.Vector3(30, 25, 30));
+  camera.lookAt(CENTER);
+
+  // lights
+  scene.add(new THREE.HemisphereLight('#ffffff', '#cbbfae', 1.6));
+  const sun = new THREE.DirectionalLight('#fff4e4', 2.2);
+  sun.position.set(14, 18, 10);
+  sun.target.position.set(4, 0, 4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
+  sun.shadow.bias = -0.0005;
+  sun.shadow.radius = 4;
+  scene.add(sun, sun.target);
+
+  // helpers: (x, depth, up) → three (x, up, depth)
+  const mats = new Map();
+  const mat = (color, opts = {}) => {
+    const key = color + JSON.stringify(opts);
+    if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...opts }));
+    return mats.get(key);
+  };
+  const colliders = [];
+  const box = (x, y, z, w, d, h, color, { solid = false, cast = true, opts } = {}) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
+    m.position.set(x + w / 2, z + h / 2, y + d / 2);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    scene.add(m);
+    if (solid) colliders.push({ x0: x, x1: x + w, z0: y, z1: y + d });
+    return m;
+  };
+  const cyl = (x, y, z, r, h, color, { solid = false, seg = 40 } = {}) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat(color));
+    m.position.set(x, z + h / 2, y);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+    if (solid) colliders.push({ x0: x - r, x1: x + r, z0: y - r, z1: y + r });
+    return m;
+  };
+
+  // shell
+  const WALL = '#e6dfd3';
+  box(-0.45, -0.45, -0.6, 0.45, 10.45, 9.0, WALL, { cast: false });
+  box(0, -0.45, -0.6, 10, 0.45, 9.0, WALL, { cast: false });
+  box(0, 0, -0.6, 10, 10, 0.6, '#d9c6a8', { cast: false });
+  for (let i = 1; i < 10; i++) box(i - 0.01, 0, 0, 0.02, 10, 0.002, '#cbb594', { cast: false });
+
+  // window + curtains (left wall)
+  box(0, 1.4, 3.6, 0.06, 2.6, 4.0, '#3d3a35', { cast: false });
+  box(0.02, 1.55, 3.75, 0.06, 2.3, 3.7, '#d6e6ef', { cast: false, opts: { emissive: '#d6e6ef', emissiveIntensity: 0.55 } });
+  box(0.04, 2.67, 3.75, 0.06, 0.07, 3.7, '#3d3a35', { cast: false });
+  box(0.04, 1.55, 5.6, 0.06, 2.3, 0.07, '#3d3a35', { cast: false });
+  box(0.05, 0.95, 3.3, 0.12, 0.55, 4.6, '#f0e8da');
+  box(0.05, 3.85, 3.3, 0.12, 0.55, 4.6, '#f0e8da');
+
+  // art (LinkedIn)
+  box(1.8, 0, 3.5, 2.0, 0.06, 2.3, '#2f2c28', { cast: false });
+  box(1.9, 0.02, 3.6, 1.8, 0.06, 2.1, '#f3ece0', { cast: false });
+  box(2.4, 0.05, 3.9, 0.8, 0.04, 0.7, '#2f2c28', { cast: false });
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.33, 40), mat('#c0703f'));
+  dot.position.set(2.8, 5.05, 0.1);
+  scene.add(dot);
+
+  // nightstand + lamp
+  box(0.1, 0.2, 0, 0.75, 0.8, 1.1, '#2f2c28', { solid: true });
+  cyl(0.47, 0.6, 1.1, 0.035, 0.55, '#2f2c28');
+  const shadeM = new THREE.Mesh(new THREE.SphereGeometry(0.26, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), mat('#2f2c28', { side: THREE.DoubleSide }));
+  shadeM.position.set(0.47, 1.62, 0.6);
+  scene.add(shadeM);
+  const lampLight = new THREE.PointLight('#ffd9a0', 3, 4.5, 1.6);
+  lampLight.position.set(0.47, 1.5, 0.6);
+  scene.add(lampLight);
+
+  // bed
+  box(1.0, 0.05, 0, 4.0, 0.25, 2.1, '#cdbfa8');
+  box(1.0, 0.3, 0, 4.0, 4.2, 0.45, '#8a6a4b', { solid: true });
+  box(1.0, 0.3, 0.45, 4.0, 4.0, 0.5, '#f4efe6');
+  box(1.25, 0.45, 0.95, 1.6, 0.8, 0.3, '#fbf8f2');
+  box(3.15, 0.45, 0.95, 1.6, 0.8, 0.3, '#fbf8f2');
+  box(0.92, 1.5, 0.95, 4.16, 2.9, 0.3, '#5f6b45');
+
+  // desk (Github)
+  box(6.55, 1.55, 0, 0.12, 0.12, 2.1, '#2f2c28');
+  box(6.55, 0.25, 0, 0.12, 0.12, 2.1, '#2f2c28');
+  box(8.5, 0.25, 0, 1.3, 1.45, 2.1, '#6d7556');
+  box(6.45, 0.15, 2.1, 3.45, 1.65, 0.14, '#c69a6a');
+  colliders.push({ x0: 6.45, x1: 9.9, z0: 0.15, z1: 1.8 });
+  box(7.6, 0.45, 2.24, 0.25, 0.25, 0.4, '#2f2c28');
+  box(6.75, 0.4, 2.62, 1.95, 0.1, 1.15, '#1f1d1b');
+  box(6.85, 0.5, 2.72, 1.75, 0.02, 0.96, '#eef2f6', { cast: false, opts: { emissive: '#eef2f6', emissiveIntensity: 0.35 } });
+  [[7.0, 3.45, 0.9, '#7aa0c8'], [7.15, 3.25, 1.05, '#c98a5a'], [7.15, 3.05, 0.45, '#8fae7a']].forEach(([x, z, w, c]) =>
+    box(x, 0.52, z, w, 0.01, 0.08, c, { cast: false }),
+  );
+  box(6.95, 1.05, 2.24, 1.3, 0.42, 0.05, '#eee8de');
+  cyl(9.17, 0.78, 2.24, 0.16, 0.38, '#d77b4c');
+  // office chair
+  cyl(7.65, 2.85, 0, 0.08, 1.2, '#2f2c28', { solid: true });
+  box(7.1, 2.35, 1.2, 1.1, 1.05, 0.18, '#b4743f');
+  box(7.1, 3.3, 1.38, 1.1, 0.14, 1.25, '#b4743f');
+  colliders.push({ x0: 7.1, x1: 8.2, z0: 2.35, z1: 3.45 });
+
+  // bookshelf (기술블로그)
+  box(0, 5.0, 0, 1.0, 2.6, 4.0, '#4a3a2c', { solid: true });
+  const bookColors = ['#d9cdb8', '#6f7d55', '#b5683e', '#e8e1d2', '#3f5266', '#c9a25a', '#8b8b7a'];
+  [0.12, 1.4, 2.68].forEach((z0, row) => {
+    box(0.9, 5.1, z0 + 1.15, 0.12, 2.4, 0.08, '#5a4836', { cast: false });
+    let y = 5.2 + row * 0.12, k = row * 3;
+    while (y < 7.25) {
+      const w = 0.16 + ((k * 37) % 5) * 0.035, h = 0.7 + ((k * 13) % 4) * 0.09;
+      if ((k * 7) % 8 !== 0) box(0.25, y, z0, 0.8, Math.min(w, 7.4 - y), h, bookColors[k % bookColors.length]);
+      y += w + 0.025; k++;
+    }
+  });
+
+  // rug
+  cyl(6.2, 6.9, 0, 2.0, 0.03, '#d8ccb6', { seg: 64 });
+  cyl(6.2, 6.9, 0.01, 1.85, 0.03, '#e7dfd0', { seg: 64 });
+
+  // coffee table
+  cyl(5.3, 8.3, 0, 0.12, 0.9, '#2f2c28', { solid: true });
+  cyl(5.3, 8.3, 0.9, 0.62, 0.12, '#2f2c28');
+  colliders.push({ x0: 4.68, x1: 5.92, z0: 7.68, z1: 8.92 });
+  box(5.05, 8.05, 1.02, 0.5, 0.36, 0.1, '#e9dfcf');
+
+  // armchair
+  box(3.0, 7.6, 0, 0.45, 1.8, 2.0, '#6b7550');
+  box(3.0, 7.6, 0, 1.8, 0.32, 1.35, '#6b7550');
+  box(3.45, 7.92, 0, 1.35, 1.16, 0.95, '#78835b');
+  box(3.0, 9.08, 0, 1.8, 0.32, 1.35, '#6b7550');
+  colliders.push({ x0: 3.0, x1: 4.8, z0: 7.6, z1: 9.4 });
+
+  // tree
+  cyl(0.85, 9.0, 0, 0.42, 0.85, '#a8643c', { solid: true });
+  cyl(0.85, 9.0, 0.85, 0.05, 2.6, '#5b4634');
+  [[0.85, 9.0, 4.4, 0.75, '#6f8a52'], [0.6, 9.3, 3.8, 0.6, '#5d7646'], [1.15, 8.7, 3.9, 0.55, '#7d985f'], [0.9, 8.95, 5.1, 0.5, '#88a36a'], [0.65, 9.15, 4.7, 0.45, '#55703f']].forEach(([x, y, z, r, c]) => {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(c, { flatShading: true }));
+    m.position.set(x, z, y);
+    m.castShadow = true;
+    scene.add(m);
+  });
+
+  // hamster (pear-shaped, holding a peanut)
+  const ham = new THREE.Group();
+  const hamBody = new THREE.Group();
+  const sph = new THREE.SphereGeometry(1, 40, 24);
+  const soft = (color, o = {}) => mat(color, { roughness: 0.55, ...o });
+  const part = (parent, geo, material, pos, scale = [1, 1, 1], rot = [0, 0, 0]) => {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(...pos);
+    m.scale.set(...scale);
+    m.rotation.set(...rot);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const FUR = soft('#dc9a5c'), CREAM = soft('#f7e0b2'), PINK = soft('#f0a28e'), EAR_IN = soft('#f2aaa2');
+  const EYE = mat('#111111', { roughness: 0.08 }), WHITE = mat('#ffffff', { roughness: 0.2 });
+  const profile = new THREE.SplineCurve([
+    [0.0, 0.0], [0.3, 0.02], [0.42, 0.13], [0.45, 0.3], [0.43, 0.48], [0.44, 0.62], [0.38, 0.79], [0.25, 0.92], [0.0, 0.98],
+  ].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(48);
+  part(hamBody, new THREE.LatheGeometry(profile, 56), FUR, [0, 0, 0], [1, 1, 0.9]);
+  part(hamBody, sph, CREAM, [0, 0.26, 0.24], [0.3, 0.24, 0.2]);
+  part(hamBody, sph, CREAM, [0, 0.59, 0.2], [0.39, 0.14, 0.22]);
+  part(hamBody, sph, CREAM, [0, 0.615, 0.34], [0.13, 0.085, 0.08]);
+  part(hamBody, sph, PINK, [0, 0.665, 0.41], [0.045, 0.032, 0.032]);
+  [-1, 1].forEach((sx) => {
+    part(hamBody, sph, EYE, [sx * 0.14, 0.74, 0.32], [0.062, 0.068, 0.045]);
+    part(hamBody, sph, WHITE, [sx * 0.14 - 0.018, 0.765, 0.36], [0.013, 0.013, 0.01]);
+    part(hamBody, sph, FUR, [sx * 0.27, 0.9, 0.0], [0.11, 0.11, 0.05], [0, 0, -sx * 0.45]);
+    part(hamBody, sph, EAR_IN, [sx * 0.27, 0.9, 0.035], [0.065, 0.065, 0.025], [0, 0, -sx * 0.45]);
+    part(hamBody, sph, FUR, [sx * 0.24, 0.43, 0.28], [0.075, 0.13, 0.08], [0.3, 0, sx * 0.7]);
+    part(hamBody, sph, PINK, [sx * 0.11, 0.41, 0.42], [0.05, 0.045, 0.045]);
+    const wg = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(sx * 0.15, 0.62, 0.41), new THREE.Vector3(sx * 0.34, 0.66, 0.36),
+      new THREE.Vector3(sx * 0.15, 0.6, 0.41), new THREE.Vector3(sx * 0.33, 0.56, 0.36),
+    ]);
+    hamBody.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#7a6a5a' })));
+  });
+  const peanut = new THREE.Group();
+  peanut.position.set(0.0, 0.46, 0.45);
+  peanut.rotation.set(0.25, 0, -0.5);
+  const NUT = soft('#e9c88c', { roughness: 0.75 });
+  part(peanut, sph, NUT, [0, 0.075, 0], [0.075, 0.09, 0.07]);
+  part(peanut, sph, NUT, [0, -0.07, 0], [0.08, 0.095, 0.075]);
+  part(peanut, sph, NUT, [0, 0, 0], [0.06, 0.06, 0.055]);
+  hamBody.add(peanut);
+  const foot = (x) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, 0.17);
+    part(g, sph, PINK, [0, 0.035, 0], [0.09, 0.04, 0.12]);
+    hamBody.add(g);
+    return g;
+  };
+  const footL = foot(-0.16), footR = foot(0.16);
+  ham.scale.setScalar(0.85);
+  ham.add(hamBody);
+  scene.add(ham);
+  const hamPos = new THREE.Vector2(6.6, 6.3);
+  let hamYaw = Math.PI;
+
+  // color reveal pass
+  const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
+  const quad = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      uniforms: {
+        tScene: { value: rt.texture },
+        uCenter: { value: new THREE.Vector2() },
+        uRadius: { value: 100 },
+        uFeather: { value: 26 },
+      },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D tScene; uniform vec2 uCenter; uniform float uRadius; uniform float uFeather;
+        varying vec2 vUv;
+        void main(){
+          vec4 src = texture2D(tScene, vUv);
+          float a = src.a;
+          vec3 c = pow(max(src.rgb / max(a, 0.0001), 0.0), vec3(1.0/2.2));
+          float g = dot(c, vec3(0.299, 0.587, 0.114));
+          vec3 gray = vec3(g * 0.84 + 0.15);
+          float d = distance(gl_FragCoord.xy, uCenter);
+          float m = 1.0 - smoothstep(uRadius - uFeather, uRadius, d);
+          vec3 col = mix(gray, c, m);
+          float ring = 1.0 - smoothstep(0.0, 1.3, abs(d - (uRadius - 5.0)));
+          col = mix(col, vec3(1.0), ring * 0.45);
+          float outA = max(a, ring * 0.45);
+          gl_FragColor = vec4(col * outA, outA);
+        }`,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      premultipliedAlpha: true,
+      blending: THREE.NoBlending,
+    }),
+  );
+  const quadScene = new THREE.Scene();
+  quadScene.add(quad);
+  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  // tags
+  const targets = [
+    { label: 'Github', anchor: new THREE.Vector3(7.72, 4.15, 0.45), goal: new THREE.Vector2(7.65, 4.0), msg: 'Github를 새 탭으로 엶 (시안이라 생략)' },
+    { label: '기술블로그', anchor: new THREE.Vector3(0.5, 4.2, 6.3), goal: new THREE.Vector2(1.7, 6.3), msg: '기술블로그를 새 탭으로 엶 (시안이라 생략)' },
+    { label: 'LinkedIn', anchor: new THREE.Vector3(2.8, 5.95, 0.05), goal: new THREE.Vector2(3.0, 5.0), msg: 'LinkedIn을 새 탭으로 엶 (시안이라 생략)' },
+  ];
+  targets.forEach((t, i) => {
+    const el = document.createElement('div');
+    el.className = 'tag' + (i === 0 ? ' active' : '');
+    el.innerHTML = `<span>${t.label}${i === 0 ? '' : ''}</span><i></i>`;
+    stage.appendChild(el);
+    t.el = el;
+  });
+
+  // selection
+  let sel = 0;
+  const pills = [...document.querySelectorAll('.pill')];
+  const setSel = (i) => {
+    sel = (i + targets.length) % targets.length;
+    pills.forEach((p, k) => p.classList.toggle('active', k === sel));
+    targets.forEach((t, k) => t.el.classList.toggle('active', k === sel));
+  };
+  pills.forEach((p, k) => p.addEventListener('click', () => { setSel(k); go(); stage.focus(); }));
+
+  // movement
+  const keys = new Set();
+  let mode = 'wander';
+  let route = [];
+  const wander = [[6.6, 6.3], [6.6, 4.4], [5.4, 5.2], [2.6, 5.6], [2.4, 4.9], [5.2, 6.4]];
+  let wi = 1;
+  const hub = new THREE.Vector2(5.8, 5.3);
+  const toast = document.getElementById('toast');
+  let toastTimer;
+  const showToast = (msg) => {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+  };
+  const go = () => {
+    mode = 'route';
+    route = [hub.clone(), targets[sel].goal.clone()];
+  };
+
+  const R = 0.32;
+  const blocked = (x, z) => {
+    if (x < R || x > 10 - R || z < R || z > 10 - R) return true;
+    return colliders.some((c) => x > c.x0 - R && x < c.x1 + R && z > c.z0 - R && z < c.z1 + R);
+  };
+  const tryMove = (dx, dz) => {
+    const nx = hamPos.x + dx, nz = hamPos.y + dz;
+    if (!blocked(nx, hamPos.y)) hamPos.x = nx;
+    if (!blocked(hamPos.x, nz)) hamPos.y = nz;
+  };
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (['w', 'a', 's', 'd'].includes(k)) { keys.add(k); mode = 'manual'; e.preventDefault(); }
+    if (e.key === 'ArrowUp') { setSel(sel - 1); e.preventDefault(); }
+    if (e.key === 'ArrowDown') { setSel(sel + 1); e.preventDefault(); }
+    if (e.key === 'Enter') { go(); e.preventDefault(); }
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  stage.addEventListener('focus', () => (document.getElementById('focusHint').style.opacity = 0));
+
+  // resize
+  let W = 1, Hh = 1;
+  const resize = () => {
+    const r = stage.getBoundingClientRect();
+    W = Math.max(1, r.width); Hh = Math.max(1, r.height);
+    renderer.setSize(W, Hh, false);
+    const pr = renderer.getPixelRatio();
+    rt.setSize(W * pr, Hh * pr);
+    const aspect = W / Hh;
+    const fh = aspect < 1 ? FRUSTUM / aspect * 0.85 : FRUSTUM;
+    camera.left = -fh * aspect / 2; camera.right = fh * aspect / 2;
+    camera.top = fh / 2; camera.bottom = -fh / 2;
+    camera.updateProjectionMatrix();
+    quad.material.uniforms.uRadius.value = (aspect < 1 ? 70 : 100) * pr;
+    quad.material.uniforms.uFeather.value = 26 * pr;
+  };
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
+  // loop
+  const v = new THREE.Vector3();
+  const toScreen = (p) => {
+    v.copy(p).project(camera);
+    return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * Hh];
+  };
+  const clock = new THREE.Clock();
+  let walkPhase = 0;
+  const SPEED = 1.2;
+
+  const step = (dt) => {
+    let dx = 0, dz = 0;
+    if (mode === 'manual') {
+      if (keys.has('w')) { dx -= 1; dz -= 1; }
+      if (keys.has('s')) { dx += 1; dz += 1; }
+      if (keys.has('a')) { dx -= 1; dz += 1; }
+      if (keys.has('d')) { dx += 1; dz -= 1; }
+    } else if (mode !== 'idle') {
+      const goal = mode === 'route' ? route[0] : mode === 'wander' ? new THREE.Vector2(...wander[wi]) : null;
+      if (goal) {
+        const to = goal.clone().sub(hamPos);
+        if (to.length() < 0.08) {
+          if (mode === 'route') {
+            route.shift();
+            if (!route.length) { mode = 'idle'; showToast(targets[sel].msg); }
+          } else wi = (wi + 1) % wander.length;
+        } else { dx = to.x; dz = to.y; }
+      }
+    }
+    const len = Math.hypot(dx, dz);
+    if (len > 0) {
+      const sp = (mode === 'wander' ? SPEED * 0.7 : SPEED) * dt;
+      if (mode === 'manual') tryMove((dx / len) * sp, (dz / len) * sp);
+      else { hamPos.x += (dx / len) * Math.min(sp, len); hamPos.y += (dz / len) * Math.min(sp, len); }
+      const yaw = Math.atan2(dx, dz);
+      let diff = yaw - hamYaw;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      hamYaw += diff * Math.min(1, dt * 12);
+      walkPhase += dt * 8;
+    }
+    ham.position.set(hamPos.x, 0.03, hamPos.y);
+    ham.rotation.y = hamYaw;
+    const moving = len > 0;
+    const k = Math.min(1, dt * 10);
+    const lift = (p) => Math.max(0, Math.sin(p)) * 0.05;
+    const ease = (o, t) => o + (t - o) * k;
+    footL.position.z = ease(footL.position.z, 0.17 + (moving ? Math.sin(walkPhase) * 0.07 : 0));
+    footR.position.z = ease(footR.position.z, 0.17 - (moving ? Math.sin(walkPhase) * 0.07 : 0));
+    footL.position.y = ease(footL.position.y, moving ? lift(walkPhase + Math.PI / 2) : 0);
+    footR.position.y = ease(footR.position.y, moving ? lift(walkPhase - Math.PI / 2) : 0);
+    hamBody.position.y = moving ? Math.abs(Math.cos(walkPhase)) * 0.035 : 0;
+    hamBody.rotation.z = ease(hamBody.rotation.z, moving ? Math.sin(walkPhase) * 0.09 : 0);
+  };
+
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    step(dt);
+
+    const pr = renderer.getPixelRatio();
+    const [sx, sy] = toScreen(new THREE.Vector3(hamPos.x, 0.45, hamPos.y));
+    quad.material.uniforms.uCenter.value.set(sx * pr, (Hh - sy) * pr);
+    targets.forEach((t) => {
+      const [x, y] = toScreen(t.anchor);
+      t.el.style.left = x + 'px';
+      t.el.style.top = y + 'px';
+    });
+
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(quadScene, quadCam);
+  });
+</script>
+</body>
+</html>
