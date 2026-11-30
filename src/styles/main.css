@@ -92,7 +92,7 @@ kbd {
   padding: 0 28px 0 calc(var(--pill-height) + 16px);
   border: 0;
   background: none;
-  color: #6b6b6b;
+  color: #a3a3a3;
   font: 600 17px Pretendard, sans-serif;
   letter-spacing: -0.01em;
   cursor: pointer;
@@ -107,8 +107,10 @@ kbd {
   width: var(--pill-height);
   height: var(--pill-height);
   border-radius: calc(var(--pill-height) / 2);
-  background: #23252f;
-  transition: width 0.45s var(--pill-ease);
+  background: #cfcfcf;
+  transition:
+    width 0.45s var(--pill-ease),
+    background-color 0.3s ease;
 }
 
 .pill-arrow {
@@ -130,6 +132,7 @@ kbd {
 .pill.active::before,
 .pill:hover::before {
   width: 100%;
+  background: #23252f;
 }
 
 .pill.active .pill-arrow,

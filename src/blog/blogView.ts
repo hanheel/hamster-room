@@ -16,6 +16,12 @@ const ROOM_BUTTON = `
     </svg>
   </a>`;
 
+/**
+ * 본문 이미지 경로(/posts/...)에 배포 base 경로를 붙임
+ * - md에는 /posts/... 로 적고, GitHub Pages(/hamster-room/) 같은 하위 경로 배포에서도 깨지지 않게 함
+ */
+const withBasePath = (html: string) => html.replaceAll('src="/posts/', `src="${import.meta.env.BASE_URL}posts/`);
+
 const formatDate = (date: string) => date.replaceAll('-', '.');
 
 const escapeHtml = (text: string) =>
@@ -57,7 +63,7 @@ function renderPost(post: Post): string {
     <article class="post">
       <p class="post-meta">${meta}</p>
       <h1 class="post-heading">${escapeHtml(post.title)}</h1>
-      <div class="post-body">${marked.parse(post.body, { async: false })}</div>
+      <div class="post-body">${withBasePath(marked.parse(post.body, { async: false }))}</div>
       <footer class="post-footer">
         <div class="post-tags">${tags}</div>
         ${source}

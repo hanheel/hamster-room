@@ -40,12 +40,10 @@ export const LINK_TARGETS: readonly LinkTarget[] = [
     id: 'linkedin',
     label: 'LinkedIn',
     pillLabel: 'LinkedIn 보기',
-    // TODO: LinkedIn 주소 확정 후 입력
-    url: '',
-    arrivalMessage: 'LinkedIn을 새 탭으로 엶 (시안이라 생략)',
-    anchor: new THREE.Vector3(2.8, 5.95, 0.05),
-    // NOTE: 액자가 침대 위 벽에 걸려 있어 침대 이불 위까지 올라감
-    goal: new THREE.Vector2(2.8, 2.2),
-    approach: new THREE.Vector2(2.8, 5.0),
+    url: 'https://www.linkedin.com/in/%ED%95%9C%ED%9D%AC-%EC%9D%B4-490728399/',
+    arrivalMessage: 'LinkedIn을 새 탭으로 엶',
+    // NOTE: 라운지체어 등받이 위에 태그를 띄우고, 캐릭터는 의자 방석 위에 올라앉음
+    anchor: new THREE.Vector3(3.2, 2.3, 8.5),
+    goal: new THREE.Vector2(4.1, 8.5),
   },
 ];
