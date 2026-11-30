@@ -67,4 +67,16 @@ export const POSTS: readonly Post[] = Object.entries(files)
   .map(([path, raw]) => parsePost(path, raw))
   .sort((a, b) => b.date.localeCompare(a.date));
 
+/** '공부/네트워크' → '공부'. 목록 필터는 상위 카테고리 기준 */
+export const topCategory = (category: string): string => category.split('/')[0] ?? category;
+
+/** 상위 카테고리별 글 수. 글이 많은 순 */
+export const CATEGORY_COUNTS: readonly (readonly [category: string, count: number])[] = [
+  ...POSTS.reduce((counts, post) => {
+    const category = topCategory(post.category);
+    if (category) counts.set(category, (counts.get(category) ?? 0) + 1);
+    return counts;
+  }, new Map<string, number>()),
+].sort((a, b) => b[1] - a[1]);
+
 export const findPost = (slug: string): Post | undefined => POSTS.find((post) => post.slug === slug);

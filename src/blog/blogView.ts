@@ -1,6 +1,6 @@
 import { marked } from 'marked';
 
-import { findPost, POSTS, type Post } from './posts';
+import { CATEGORY_COUNTS, findPost, POSTS, topCategory, type Post } from './posts';
 import { ROUTE_HASH, type Route } from './router';
 import { renderThumbnail } from './thumbnail';
 
@@ -27,8 +27,19 @@ const formatDate = (date: string) => date.replaceAll('-', '.');
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
-function renderList(): string {
-  const items = POSTS.map(
+function renderCategoryTabs(selected: string | null): string {
+  const tab = (label: string, count: number, href: string, isActive: boolean) =>
+    `<a class="category-tab${isActive ? ' active' : ''}" href="${href}">${escapeHtml(label)}<sup>${count}</sup></a>`;
+  return `
+    <nav class="category-tabs" aria-label="카테고리">
+      ${tab('전체', POSTS.length, ROUTE_HASH.list, !selected)}
+      ${CATEGORY_COUNTS.map(([category, count]) => tab(category, count, ROUTE_HASH.category(category), category === selected)).join('')}
+    </nav>`;
+}
+
+function renderList(category: string | null): string {
+  const posts = category ? POSTS.filter((post) => topCategory(post.category) === category) : POSTS;
+  const items = posts.map(
     (post) => `
       <li>
         <a class="post-item" href="${ROUTE_HASH.post(post.slug)}">
@@ -43,9 +54,10 @@ function renderList(): string {
   ).join('');
   return `
     <header class="blog-bar">
-      <span class="blog-count">${POSTS.length}개의 글</span>
+      <span class="blog-count">${posts.length}개의 글</span>
       ${ROOM_BUTTON}
     </header>
+    ${renderCategoryTabs(category)}
     <ul class="post-list">${items}</ul>`;
 }
 
@@ -84,7 +96,7 @@ function renderNotFound(): string {
 export function renderBlog(container: HTMLElement, route: Route): void {
   if (route.view === 'room') return;
   if (route.view === 'list') {
-    container.innerHTML = renderList();
+    container.innerHTML = renderList(route.category);
   } else {
     const post = findPost(route.slug);
     container.innerHTML = post ? renderPost(post) : renderNotFound();
